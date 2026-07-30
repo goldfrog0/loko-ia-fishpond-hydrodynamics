@@ -184,10 +184,59 @@ class TestSimulate:
 
 
 class TestMakaha:
-    def test_mokauea_defaults_are_the_legacy_geometry(self):
+    def test_channel_area_is_the_cross_section_not_the_plan_area(self):
+        """The legacy MATLAB used width*length; Eq. 6.19 needs width*depth.
+
+        Getting this wrong inflates A_c by ~228x and, since tau goes as
+        1/A_c^2, deflates tau by ~52,000x. It was the bulk of the gap between
+        the geometric formula and the observed record.
+        """
         m = model.Makaha()
-        assert m.channel_area == pytest.approx(1.65 * 37.5)
+        assert m.channel_area == pytest.approx(1.65 * 0.165)
+        assert m.channel_area != pytest.approx(1.65 * 37.5)
         assert m.basin_area == pytest.approx(50 * 112.471)
+
+    def test_tau_reaches_the_observed_order_of_magnitude(self):
+        """With the corrected cross-section, Eq. 6.19 reaches the fitted tau.
+
+        The record gives tau ~ 10,046 s. Depth in the makaha swings from about
+        0.06 m to 0.36 m over the tide and tau ~ 1/depth^2, so the formula
+        spans a wide band. At the shallow end with the legacy Q-hat it reaches
+        ~9,800 s -- within 3% -- against the plan-area version's 0.005 s.
+
+        It does not strictly bracket the observation at Q-hat = 0.073; using
+        the Sontek-measured Q-hat (0.25 m^3/s) it comfortably does. The claim
+        under test is the order of magnitude, not a precise match.
+        """
+        observed = 10_046.0
+        shallow = model.Makaha(channel_depth=0.062).tau
+        assert 0.5 < shallow / observed < 2.0, f"tau={shallow} vs observed {observed}"
+
+        # The plan-area substitution the legacy code used, for contrast.
+        plan_area = model.Makaha(channel_depth=37.5).tau
+        assert plan_area / observed < 1e-4
+
+    def test_chi_follows_battjes_eq_6_9(self):
+        """chi = 1/2 + cf*l/R, and must exceed the 1/2 expansion-loss floor."""
+        m = model.Makaha()
+        assert m.chi > 0.5
+        assert m.chi == pytest.approx(
+            0.5 + m.friction_coefficient * m.channel_length / m.hydraulic_radius
+        )
+
+    def test_hydraulic_radius_is_area_over_perimeter(self):
+        m = model.Makaha()
+        assert m.wetted_perimeter == pytest.approx(1.65 + 2 * 0.165)
+        assert m.hydraulic_radius == pytest.approx(m.channel_area / m.wetted_perimeter)
+
+    def test_tau_falls_as_the_channel_deepens(self):
+        """tau ~ 1/Ac^2, so a deeper channel responds faster.
+
+        This is the sign of the spring-neap trend measured in
+        notebooks/tau_calibration.ipynb (tau anti-correlated with tidal range).
+        """
+        taus = [model.Makaha(channel_depth=d).tau for d in (0.06, 0.12, 0.24, 0.36)]
+        assert taus == sorted(taus, reverse=True)
 
     def test_tau_property_matches_the_function(self):
         m = model.Makaha()

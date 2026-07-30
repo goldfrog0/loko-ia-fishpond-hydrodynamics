@@ -29,7 +29,13 @@ channel_len = 37.5;
 channel_width = 1.65;
 
 Ab = 50*112.471; %from kumu Lelemia cfd presentation
-Ac = channel_width*channel_len;
+%Ac is the channel CROSS-SECTION (width x depth), not the plan area.
+%This previously read channel_width*channel_len, which is the channel's
+%surface footprint (61.9 m^2) rather than its cross-section (~0.27 m^2).
+%tau goes as 1/Ac^2, so that was a factor of ~52,000. Depth is the mean of
+%the Sontek WaterLevel record; it is tidal, so this is an approximation.
+channel_depth = 0.165;
+Ac = channel_width*channel_depth;
 g = 9.81;
 
 

@@ -206,16 +206,66 @@ class Makaha:
     channel_width: float = 1.65
     """Makaha channel width in m."""
 
-    chi: float = 0.5
-    """Friction/entrance-loss coefficient."""
+    channel_depth: float = 0.165
+    """Water depth in the makaha, m.
+
+    Mean of the Sontek ``WaterLevel`` record over June-July 2019. This is a
+    tidal channel, so the depth swings a lot (p10 0.062 m, p90 0.362 m) and
+    :attr:`tau` is very sensitive to it -- see :attr:`channel_area`.
+    """
+
+    manning_n: float = 0.012
+    """Manning roughness, from ``openChannel.m``. Used to derive ``chi``."""
 
     discharge_amplitude: float = 0.073
-    """Discharge amplitude Q-hat in m^3/s (``Qhat`` in myode.m)."""
+    """Discharge amplitude Q-hat in m^3/s (``Qhat`` in myode.m).
+
+    Corroborated three ways: the legacy value, ``A_b*omega*`` the fitted M2
+    pond amplitude (0.0730), and the mean |Q| measured by the Sontek (0.0735).
+    """
 
     @property
     def channel_area(self) -> float:
-        """Cross-sectional area A_c of the channel, m^2."""
-        return self.channel_width * self.channel_length
+        """Cross-sectional area A_c of the channel, m^2.
+
+        Width times *depth*. The legacy MATLAB used ``channel_width *
+        channel_len``, which is the channel's plan area (61.9 m^2) rather than
+        its cross-section (~0.27 m^2) -- a factor of 228, and since ``tau``
+        goes as :math:`1/A_c^2`, a factor of ~52,000 in ``tau``. That was the
+        bulk of the discrepancy between the formula and the observed record.
+        """
+        return self.channel_width * self.channel_depth
+
+    @property
+    def wetted_perimeter(self) -> float:
+        """Wetted perimeter of a rectangular channel, m."""
+        return self.channel_width + 2 * self.channel_depth
+
+    @property
+    def hydraulic_radius(self) -> float:
+        """Hydraulic radius R = A_c / P, m."""
+        return self.channel_area / self.wetted_perimeter
+
+    @property
+    def friction_coefficient(self) -> float:
+        """Dimensionless c_f, from Manning's n via c_f = g n^2 / R^(1/3)."""
+        return G * self.manning_n**2 / self.hydraulic_radius ** (1 / 3)
+
+    @property
+    def chi(self) -> float:
+        """Loss coefficient, Battjes & Labeur Eq. (6.9).
+
+        .. math:: \\chi = \\tfrac{1}{2} + c_f \\frac{l}{R}
+
+        The 1/2 is the expansion loss at the outflow transition; the second
+        term is boundary resistance along the channel. Note the legacy MATLAB
+        wrote ``0.5 + 0.75*(l/R)``, i.e. a friction coefficient of 0.75 where
+        a channel value is nearer 0.003.
+        """
+        return (
+            0.5
+            + self.friction_coefficient * self.channel_length / self.hydraulic_radius
+        )
 
     @property
     def tau(self) -> float:

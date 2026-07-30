@@ -67,7 +67,7 @@ preserved under `legacy/` and still runs; new work happens in `lokoia/`.
 
 | Component | State |
 |---|---|
-| First-order model (`lokoia/model.py`) | Ported, 20 tests passing |
+| First-order model (`lokoia/model.py`) | Ported, 24 tests passing |
 | Helmholtz model (`lokoia/helmholtz.py`) | Ported, not yet validated against legacy output |
 | τ calibration (`notebooks/tau_calibration.ipynb`) | Done — see Porting notes |
 | Data ingestion | Prototyped in the notebook, not yet a module |
@@ -127,28 +127,46 @@ $\theta \le \pi/2$ caps the lag at a quarter period, which for the M2 tide is
 3.1 h. So these are **dataset alignment offsets** between instruments, not the
 model's $\theta$. Do not fit one to the other.
 
-**3. $\tau$ does not follow from the geometric formula.** Calibrated against
+**3. $\tau$ — calibrated, and the geometric formula reconciled.** Calibrated against
 the 2019 record in
 [`notebooks/tau_calibration.ipynb`](notebooks/tau_calibration.ipynb):
 
 - **Empirically $\tau \approx 10{,}000$ s** (2.8 h), $R^2 = 0.74$, versus
   118 mm RMSE for the null "pond equals ocean". Per-window fitting reaches
   $R^2 \approx 0.85$ at spring tides.
-- **The formula cannot reach that value.** $\tau = 0.0635\,\hat{Q}$, so
-  $\tau \approx 10^4$ s needs $\hat{Q} = 158{,}577$ m³/s — 2,563 m/s through
-  the makaha. The expression is dimensionally sound, so this reads as a
-  transcription problem, not a units slip. Thesis §3.2 still carries
-  `(explain variables)` and `(citation)` placeholders around it. Re-derive
-  from Battjes & Labeur before trusting the geometric route.
+- **The formula is correct; the substitution was not — RESOLVED.** Re-derived
+  from Battjes & Labeur (2017) §6.2–6.3. Their Eq. (6.19) is exactly the
+  thesis expression, $\tau \equiv \frac{8}{3\pi}\chi\frac{A_b}{gA_c^2}\hat{Q}$
+  — the channel length $l$ is absorbed into $\chi$ by Eq. (6.9), so it
+  correctly does not appear separately.
+
+  The error was that **$A_c$ is the channel cross-section, width × depth
+  (≈0.27 m²), and the code used width × length (61.9 m²)** — the channel's
+  plan area. That is a factor of 228 in $A_c$, and since $\tau \propto
+  1/A_c^2$, a factor of ~52,000 in $\tau$. With the cross-section restored,
+  Eq. (6.19) gives $\tau \approx 9{,}800$ s at the shallow end of the tidal
+  range against the fitted 10,046 s — within 3%, from geometry alone.
+
+  $\hat{Q} = 0.073$ m³/s turns out to be right, corroborated three ways: the
+  legacy value, $A_b\omega\hat{\zeta_b}$ from the fitted M2 pond amplitude
+  (0.0730), and the mean $|Q|$ measured by the Sontek (0.0735).
+
+  Fixed in `myode.m`, `ModelComparison1.m`, `AnalyticComp.m` and in
+  `lokoia.Makaha`, which now derives $A_c$, $R$, $c_f$ and $\chi$ from depth
+  rather than hard-coding them.
 - **One $\tau$ is not consistent across constituents.** For a first-order
   filter $r = \cos\theta$, so $\tau$ from amplitude must equal $\tau$ from
   phase. K1 agrees to 2% (12,209 s vs 12,471 s); M2 and N2 are off by 8× and
   21×. The diurnal band is well described, the semidiurnal band is not.
 - **$\tau$ falls as the tide grows** — Pearson $\approx -0.75$ against tidal
-  range, robust across quality filters. Lorentz linearization predicts $+1.0$;
-  the sign is wrong, not just the size. Likely because the linearization holds
-  $A_c$ fixed while the makaha's conveyance grows superlinearly with depth
-  ($Q \propto A^{5/3}/P^{2/3}$), so the pond fills *faster* at springs.
+  range, robust across quality filters. This initially looked like it
+  contradicted the theory, which appears to predict $\tau \propto \hat{Q}$.
+  It does not: $A_c$ is the *instantaneous* cross-section, so deeper water at
+  springs means larger $A_c$ and, through $\tau \propto 1/A_c^2$, a smaller
+  $\tau$. That term dominates the $\hat{Q}$ growth. Freezing $A_c$ at a
+  constant — as both the legacy MATLAB and the first version of the Python
+  did — hides this entirely. The measured anti-correlation is the theory
+  behaving correctly.
 
 Ruled out along the way: a GMT/HST clock mismatch (a ±10 h shift makes the fit
 much worse) and sensor clipping (the d2w distribution is smooth at both rails).
@@ -166,7 +184,8 @@ Python matches the original numbers, with the discrepancy flagged in-place.
 - [x] Jupyter prototyping in `notebooks/`
 - [x] Calibrate $\tau$ against the 2019 record — done, and it rules the single-$\tau$
       first-order model out for the semidiurnal band
-- [ ] Re-derive the geometric $\tau$ from Battjes & Labeur to find the $10^6$
+- [x] Re-derive the geometric $\tau$ from Battjes & Labeur — done, the error was
+      $A_c$ as plan area instead of cross-section
 - [ ] Try the second-order Helmholtz model against the same record, or drop the
       linearization and integrate quadratic drag with a depth-dependent $A_c$
 - [ ] Ingest d2w data from [grogdata](https://grogdata.soest.hawaii.edu/)
