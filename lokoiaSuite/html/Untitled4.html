@@ -1,0 +1,241 @@
+
+<!DOCTYPE html
+  PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head>
+      <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+   <!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      --><title>Untitled4</title><meta name="generator" content="MATLAB 9.6"><link rel="schema.DC" href="http://purl.org/dc/elements/1.1/"><meta name="DC.date" content="2021-03-22"><meta name="DC.source" content="Untitled4.m"><style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,sub,sup,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; } 
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style></head><body><div class="content"><pre class="codeinput"><span class="comment">%our interval of test</span>
+<span class="comment">%plot(daterval(1220:1360), loiData.Vel(1220:1360))</span>
+
+<span class="comment">%parameters</span>
+
+Ab = 5623.55;    <span class="comment">%112.471*50 Kumu Lelemia presentation (meters)</span>
+
+Ac = 11; <span class="comment">%2.2*length approx 5m (meters)</span>
+
+g = 9.8; <span class="comment">%m/s</span>
+
+
+<span class="comment">%sin func</span>
+<span class="comment">% %General model Sin1:</span>
+<span class="comment">%      f(x) =  a1*sin(b1*x+c1)</span>
+<span class="comment">% Coefficients (with 95% confidence bounds):</span>
+<span class="comment">%        a1 =    0.004455  (0.004259, 0.004651)</span>
+<span class="comment">%        b1 =     0.02609  (0.02396, 0.02822)</span>
+<span class="comment">%        c1 =       1.456  (1.309, 1.604)</span>
+
+w = 0.02609;
+
+seaAmp = 0.004455;
+
+gamma = (8/3*pi)*.5*(Ab/Ac)^2*(w^2/g)*seaAmp;
+
+fxshift = 0.004455*cos(0.02609*timeminutes + 1.456 - (pi/2));
+
+r = 1/(sqrt(2)*gamma)*(sqrt(-1 + sqrt(1+4*gamma^2)));
+
+<span class="comment">%in this example, r = 0.9518</span>
+<span class="comment">% now we can find,</span>
+basinAmp = r*seaAmp; <span class="comment">% basinAmp = 0.0042</span>
+phaseshift = acos(r); <span class="comment">% = 0.3119</span>
+
+<span class="comment">%data to test</span>
+<span class="comment">%Given:</span>
+seaTheo = seaAmp*cos(w*timeminutes);
+basinTheo = basinAmp*cos(w*timeminutes - phaseshift)
+</pre><pre class="codeoutput">
+basinTheo =
+
+  Columns 1 through 7
+
+    0.0041    0.0041    0.0041    0.0041    0.0042    0.0042    0.0042
+
+  Columns 8 through 14
+
+    0.0042    0.0042    0.0042    0.0042    0.0042    0.0042    0.0042
+
+  Columns 15 through 21
+
+    0.0042    0.0042    0.0042    0.0042    0.0042    0.0041    0.0041
+
+  Columns 22 through 28
+
+    0.0041    0.0041    0.0040    0.0040    0.0040    0.0039    0.0039
+
+  Columns 29 through 35
+
+    0.0038    0.0038    0.0037    0.0037    0.0036    0.0036    0.0035
+
+  Columns 36 through 42
+
+    0.0034    0.0034    0.0033    0.0032    0.0032    0.0031    0.0030
+
+  Columns 43 through 49
+
+    0.0029    0.0028    0.0028    0.0027    0.0026    0.0025    0.0024
+
+  Columns 50 through 56
+
+    0.0023    0.0022    0.0021    0.0020    0.0019    0.0018    0.0017
+
+  Columns 57 through 63
+
+    0.0016    0.0015    0.0014    0.0013    0.0012    0.0011    0.0010
+
+  Columns 64 through 70
+
+    0.0009    0.0008    0.0007    0.0006    0.0005    0.0003    0.0002
+
+  Columns 71 through 77
+
+    0.0001    0.0000   -0.0001   -0.0002   -0.0003   -0.0004   -0.0005
+
+  Columns 78 through 84
+
+   -0.0006   -0.0008   -0.0009   -0.0010   -0.0011   -0.0012   -0.0013
+
+  Columns 85 through 91
+
+   -0.0014   -0.0015   -0.0016   -0.0017   -0.0018   -0.0019   -0.0020
+
+  Columns 92 through 98
+
+   -0.0021   -0.0022   -0.0023   -0.0024   -0.0025   -0.0026   -0.0026
+
+  Columns 99 through 105
+
+   -0.0027   -0.0028   -0.0029   -0.0030   -0.0031   -0.0031   -0.0032
+
+  Columns 106 through 112
+
+   -0.0033   -0.0033   -0.0034   -0.0035   -0.0035   -0.0036   -0.0037
+
+  Columns 113 through 119
+
+   -0.0037   -0.0038   -0.0038   -0.0039   -0.0039   -0.0039   -0.0040
+
+  Columns 120 through 126
+
+   -0.0040   -0.0041   -0.0041   -0.0041   -0.0041   -0.0042   -0.0042
+
+  Columns 127 through 133
+
+   -0.0042   -0.0042   -0.0042   -0.0042   -0.0042   -0.0042   -0.0042
+
+  Columns 134 through 140
+
+   -0.0042   -0.0042   -0.0042   -0.0042   -0.0042   -0.0042   -0.0042
+
+  Column 141
+
+   -0.0041
+
+</pre><p class="footer"><br><a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2019a</a><br></p></div><!--
+##### SOURCE BEGIN #####
+
+%our interval of test
+%plot(daterval(1220:1360), loiData.Vel(1220:1360))
+
+%parameters
+
+Ab = 5623.55;    %112.471*50 Kumu Lelemia presentation (meters)
+
+Ac = 11; %2.2*length approx 5m (meters)
+
+g = 9.8; %m/s
+
+
+%sin func
+% %General model Sin1:
+%      f(x) =  a1*sin(b1*x+c1)
+% Coefficients (with 95% confidence bounds):
+%        a1 =    0.004455  (0.004259, 0.004651)
+%        b1 =     0.02609  (0.02396, 0.02822)
+%        c1 =       1.456  (1.309, 1.604)
+
+w = 0.02609;
+
+seaAmp = 0.004455;
+
+gamma = (8/3*pi)*.5*(Ab/Ac)^2*(w^2/g)*seaAmp;
+
+fxshift = 0.004455*cos(0.02609*timeminutes + 1.456 - (pi/2));
+
+r = 1/(sqrt(2)*gamma)*(sqrt(-1 + sqrt(1+4*gamma^2)));
+
+%in this example, r = 0.9518
+% now we can find,
+basinAmp = r*seaAmp; % basinAmp = 0.0042
+phaseshift = acos(r); % = 0.3119
+
+%data to test
+%Given:
+seaTheo = seaAmp*cos(w*timeminutes);
+basinTheo = basinAmp*cos(w*timeminutes - phaseshift)
+
+
+
+##### SOURCE END #####
+--></body></html>
