@@ -69,7 +69,8 @@ preserved under `legacy/` and still runs; new work happens in `lokoia/`.
 |---|---|
 | First-order model (`lokoia/model.py`) | Ported, 20 tests passing |
 | Helmholtz model (`lokoia/helmholtz.py`) | Ported, not yet validated against legacy output |
-| Data ingestion | Not started — see Roadmap |
+| τ calibration (`notebooks/tau_calibration.ipynb`) | Done — see Porting notes |
+| Data ingestion | Prototyped in the notebook, not yet a module |
 | grogdata query support | Not started |
 | Legacy MATLAB (`legacy/`) | Frozen reference |
 
@@ -126,15 +127,34 @@ $\theta \le \pi/2$ caps the lag at a quarter period, which for the M2 tide is
 3.1 h. So these are **dataset alignment offsets** between instruments, not the
 model's $\theta$. Do not fit one to the other.
 
-**3. $\tau$ does not yet reproduce the observations.** With the legacy
-$\hat{Q} = 0.073$ and $\chi = 0.5$, the thesis formula gives $\tau \approx
-0.005$ s — meaning $r \approx 1$ and no appreciable lag, which contradicts the
-measured record. The MATLAB's own evaluation gives $\tau \approx 6.7\times10^5$
-s, i.e. $r \approx 0.01$, a pond that barely responds. Neither is right, so
-$\hat{Q}$, $\chi$, or their units need to be re-derived from the data. **This
-is the central open question for validation.** Note the legacy `rcalc.m` also
-computes $\chi = 0.5 + 0.75\,l/R$ rather than the flat `0.5` used in
-`myode.m`.
+**3. $\tau$ does not follow from the geometric formula.** Calibrated against
+the 2019 record in
+[`notebooks/tau_calibration.ipynb`](notebooks/tau_calibration.ipynb):
+
+- **Empirically $\tau \approx 10{,}000$ s** (2.8 h), $R^2 = 0.74$, versus
+  118 mm RMSE for the null "pond equals ocean". Per-window fitting reaches
+  $R^2 \approx 0.85$ at spring tides.
+- **The formula cannot reach that value.** $\tau = 0.0635\,\hat{Q}$, so
+  $\tau \approx 10^4$ s needs $\hat{Q} = 158{,}577$ m³/s — 2,563 m/s through
+  the makaha. The expression is dimensionally sound, so this reads as a
+  transcription problem, not a units slip. Thesis §3.2 still carries
+  `(explain variables)` and `(citation)` placeholders around it. Re-derive
+  from Battjes & Labeur before trusting the geometric route.
+- **One $\tau$ is not consistent across constituents.** For a first-order
+  filter $r = \cos\theta$, so $\tau$ from amplitude must equal $\tau$ from
+  phase. K1 agrees to 2% (12,209 s vs 12,471 s); M2 and N2 are off by 8× and
+  21×. The diurnal band is well described, the semidiurnal band is not.
+- **$\tau$ falls as the tide grows** — Pearson $\approx -0.75$ against tidal
+  range, robust across quality filters. Lorentz linearization predicts $+1.0$;
+  the sign is wrong, not just the size. Likely because the linearization holds
+  $A_c$ fixed while the makaha's conveyance grows superlinearly with depth
+  ($Q \propto A^{5/3}/P^{2/3}$), so the pond fills *faster* at springs.
+
+Ruled out along the way: a GMT/HST clock mismatch (a ±10 h shift makes the fit
+much worse) and sensor clipping (the d2w distribution is smooth at both rails).
+
+Note the legacy `rcalc.m` computes $\chi = 0.5 + 0.75\,l/R$ rather than the
+flat `0.5` in `myode.m`.
 
 Separately, `rcalc.m` forms `(1 - w^2/natF)^2` where `natF` is a frequency, so
 the bracket is not dimensionless — it should likely be `natF^2`.
@@ -143,11 +163,16 @@ Python matches the original numbers, with the discrepancy flagged in-place.
 
 ## Roadmap
 
+- [x] Jupyter prototyping in `notebooks/`
+- [x] Calibrate $\tau$ against the 2019 record — done, and it rules the single-$\tau$
+      first-order model out for the semidiurnal band
+- [ ] Re-derive the geometric $\tau$ from Battjes & Labeur to find the $10^6$
+- [ ] Try the second-order Helmholtz model against the same record, or drop the
+      linearization and integrate quadratic drag with a depth-dependent $A_c$
 - [ ] Ingest d2w data from [grogdata](https://grogdata.soest.hawaii.edu/)
       (the smartcoastlines.org sensor network) and add query support
-- [ ] Resolve the $\tau$ calibration question above against the 2019 record
+- [ ] Promote the notebook's loaders into a `lokoia.data` module with tests
 - [ ] Validate the Python against the legacy MATLAB outputs in `results/`
-- [ ] Jupyter notebooks in `notebooks/` for prototyping
 - [ ] Retire the MATLAB once parity is demonstrated
 
 ## Layout
