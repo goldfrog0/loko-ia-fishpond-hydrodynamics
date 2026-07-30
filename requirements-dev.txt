@@ -1,0 +1,7 @@
+# Development-only tooling (runtime deps live in requirements.txt)
+# Linters are version-pinned so their rules don't shift under us between
+# releases -- bump these deliberately, not by surprise.
+pytest
+jupyter
+mypy==2.3.0
+ruff==0.15.21

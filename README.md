@@ -1,41 +1,175 @@
 # Loko Iʻa Fishpond Hydrodynamics
 
-MATLAB analysis of tidal exchange through the *makaha* (sluice gate) of Mokauea
-fishpond, Oʻahu. The pond is modelled as a **Helmholtz resonator**: the basin
-acts as a reservoir and the makaha channel as the neck, so the pond's water
-level tracks the ocean tide with a reduced amplitude and a phase lag.
+Modelling tidal exchange through the *makaha* (sluice gate) of Mokauea fishpond
+in Keʻehi, Oʻahu — how much water moves in and out of the pond, and how well
+that can be predicted from tide data alone.
 
-The analysis estimates discharge two independent ways and asks how well they
-agree:
+Loko iʻa are a Native Hawaiian aquaculture system that fed communities for
+centuries. Mokauea suffers from restricted circulation, which drives up
+salinity and traps sediment. Cultural practitioners have proposed adding a
+second channel to improve flow. Being able to model how channel geometry
+governs exchange is what makes that question answerable.
 
-1. **Modelled** — from the rate of change of pond water level, `Q = A_basin · dh/dt`
-2. **Measured** — from Sontek Argonaut velocity × cross-sectional area in the channel
-
-Agreement is scored with RMSE (normalised by the standard deviation of the
-measurement) and the Willmott skill score.
-
-Research conducted 2020–2021 at the University of Hawaiʻi–West Oʻahu.
+Research conducted 2019–2021 at the University of Hawaiʻi–West Oʻahu.
 Observation period: **10 June – 9 July 2019**.
 
-## Running it
+## The model
 
-Open MATLAB in the project root and run:
+The pond basin fills and drains through a narrow channel, so it cannot follow
+the ocean instantly. It lags the tide, and never reaches the full tidal range.
+That is a **first-order relaxation**:
 
-```matlab
-MAINDRIVER
+$$\tau\frac{d\zeta_b}{dt} + \zeta_b(t) = \zeta_s(t)$$
+
+with $\zeta_b$ the pond surface elevation, $\zeta_s$ the sea surface forcing
+it, and $\tau$ a time constant set by the channel geometry:
+
+$$\tau \equiv \frac{8}{3\pi}\chi\frac{A_b}{gA_c^2}\hat{Q}$$
+
+For a sinusoidal tide $\zeta_s(t) = \hat{\zeta_s}\cos(\omega t)$ the transient
+decays and the solution converges to
+
+$$\zeta_b(t) = r\hat{\zeta_s}\cos(\omega t - \theta), \qquad
+r = \frac{1}{\sqrt{1+(\omega\tau)^2}}, \qquad \tan\theta = \omega\tau$$
+
+The pond reproduces the tide with amplitude cut by $r$ and delayed by $\theta$.
+Both follow from $\tau$ alone — one parameter predicts both the damping and the
+lag, which is what makes the model worth fitting. Derivation in
+[`docs/Fishpond_ODE.pdf`](docs/Fishpond_ODE.pdf).
+
+### The Helmholtz resonator (alternate model)
+
+We also tested a second-order formulation, treating the basin as a resonator
+cavity and the channel as its neck, following van de Berg's tidal-resonator
+experiments (see [REFERENCES.md](REFERENCES.md)):
+
+$$\frac{l}{g}\frac{A_b}{A_c}\frac{d^2\eta_b}{dt^2} + \tau\frac{d\eta_b}{dt} + \eta_b = \eta_s$$
+
+The second-derivative term gives the system a natural frequency, so unlike the
+first-order model it can *amplify* the tide near resonance rather than only
+damping it. It lives in `lokoia/helmholtz.py` and is kept for comparison. **The
+first-order model above is the primary one for this project.**
+
+### Discharge
+
+Discharge is estimated two independent ways and the two are compared:
+
+- **Modelled** — from the rate of change of pond level, $Q = A_b\,dh/dt$
+- **Measured** — Sontek Argonaut velocity × channel cross-section, $Q = CV$
+
+scored by RMSE (normalised by the measurement's standard deviation) and the
+Willmott skill score.
+
+## Status
+
+The project is being ported from MATLAB to Python. The original MATLAB is
+preserved under `legacy/` and still runs; new work happens in `lokoia/`.
+
+| Component | State |
+|---|---|
+| First-order model (`lokoia/model.py`) | Ported, 20 tests passing |
+| Helmholtz model (`lokoia/helmholtz.py`) | Ported, not yet validated against legacy output |
+| Data ingestion | Not started — see Roadmap |
+| grogdata query support | Not started |
+| Legacy MATLAB (`legacy/`) | Frozen reference |
+
+## Install
+
+```bash
+python3 -m venv venv
+./venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+./venv/bin/pip install -e .
+./venv/bin/python -m pytest tests/ -q
 ```
 
-`MAINDRIVER.m` puts `src/` and its subfolders on the path, then runs every
-stage in order. Requires the Statistics/Curve Fitting toolboxes for
-`smoothdata` and `findpeaks`.
+```python
+from lokoia import Makaha, simulate, amplitude_ratio
 
-> **The stages are scripts, not functions.** Each one leaves variables in the
-> base workspace that later stages read — `sontekcleaning` needs
-> `noaaheight_Smooth` and `daterval` from `DataCleaning_Extraction`,
-> `dischargeoverTimePArt2` needs `Q` and `SontekNew`. Running them out of order,
-> or calling `clear` between them, will fail with undefined-variable errors.
+pond = Makaha()                      # Mokauea geometry
+basin = simulate(t, ocean, tau_=pond.tau)
+```
 
-## Pipeline
+`simulate` integrates against real measured tide series — uneven sampling and
+all — using an exponential integrator that is exact for piecewise-linear
+forcing. That matters because tide records are sampled every 5–6 minutes, coarse
+relative to $\tau$, and a naive explicit step visibly damps the result.
+
+## Porting notes
+
+Three things found while porting that affect how results should be read. **The
+legacy MATLAB was left unmodified** — it is an archive, and silently changing
+research numbers is not a porting decision to make quietly.
+
+**1. Operator precedence in $\tau$ and $\Gamma$.** The thesis defines the
+coefficient as $8/(3\pi) \approx 0.849$. The MATLAB writes `8/3*pi`, which
+evaluates left-to-right as $(8/3)\pi \approx 8.378$ — too large by $\pi^2$.
+Present in `rcalc.m`, `phasecalc.m`, `myode.m`, `ModelComparison1.m`,
+`numericCompPt2.m` and `AnalyticComp.m`.
+
+`myode.m` and `numericCompPt2.m` compound it with `Ab/g*(Ac^2)`, which is
+$(A_b/g)A_c^2$ rather than $A_b/(gA_c^2)$ — a further factor of $A_c^4$. The
+combined error in $\tau$ is about $1.4\times10^8$.
+
+That these are typos and not intent is settled by `AnalyticComp.m:60`, which
+writes the same quantity **correctly** as `(Ab/(g*Ac^2)*Qh)`. The Python
+follows the thesis, and `tests/test_model.py` has a regression test that fails
+if the MATLAB form is ever transliterated back in.
+
+**2. The hand-tuned offsets are not phase lag.** `dischargeoverTime.m` uses
+`shift = 99` and `dischargeoverTimePArt2.m` uses `shft = 111` samples on the
+5-minute grid — 8.25 h and 9.25 h. A first-order model cannot produce those:
+$\theta \le \pi/2$ caps the lag at a quarter period, which for the M2 tide is
+3.1 h. So these are **dataset alignment offsets** between instruments, not the
+model's $\theta$. Do not fit one to the other.
+
+**3. $\tau$ does not yet reproduce the observations.** With the legacy
+$\hat{Q} = 0.073$ and $\chi = 0.5$, the thesis formula gives $\tau \approx
+0.005$ s — meaning $r \approx 1$ and no appreciable lag, which contradicts the
+measured record. The MATLAB's own evaluation gives $\tau \approx 6.7\times10^5$
+s, i.e. $r \approx 0.01$, a pond that barely responds. Neither is right, so
+$\hat{Q}$, $\chi$, or their units need to be re-derived from the data. **This
+is the central open question for validation.** Note the legacy `rcalc.m` also
+computes $\chi = 0.5 + 0.75\,l/R$ rather than the flat `0.5` used in
+`myode.m`.
+
+Separately, `rcalc.m` forms `(1 - w^2/natF)^2` where `natF` is a frequency, so
+the bracket is not dimensionless — it should likely be `natF^2`.
+`lokoia/helmholtz.py` reproduces the legacy expression as written so the
+Python matches the original numbers, with the discrepancy flagged in-place.
+
+## Roadmap
+
+- [ ] Ingest d2w data from [grogdata](https://grogdata.soest.hawaii.edu/)
+      (the smartcoastlines.org sensor network) and add query support
+- [ ] Resolve the $\tau$ calibration question above against the 2019 record
+- [ ] Validate the Python against the legacy MATLAB outputs in `results/`
+- [ ] Jupyter notebooks in `notebooks/` for prototyping
+- [ ] Retire the MATLAB once parity is demonstrated
+
+## Layout
+
+```
+lokoia/            Python package (current work)
+  model.py         first-order relaxation model  <- primary
+  helmholtz.py     second-order resonator        <- alternate
+tests/             pytest suite
+notebooks/         Jupyter prototyping
+legacy/            the original MATLAB, frozen
+  MAINDRIVER.m     entry point; sets up the path
+  src/             import, preprocess, model, analysis, metrics, superseded
+data/raw/          untouched sensor and tide-gauge exports
+data/derived/      cleaned, matched and interpolated intermediates
+results/figures/   exported plots (.png) and MATLAB figures (.fig)
+results/sessions/  saved .mat workspace snapshots
+docs/              project write-ups
+```
+
+### Running the legacy MATLAB
+
+Open MATLAB in `legacy/` and run `MAINDRIVER`. The stages are **scripts, not
+functions**: each leaves variables in the base workspace that later stages
+read, so they must run in order, and `clear` between them will break the
+pipeline.
 
 | Stage | Script | Produces |
 |---|---|---|
@@ -46,28 +180,11 @@ stage in order. Requires the Statistics/Curve Fitting toolboxes for
 | 5. Discharge | `src/analysis/dischargeoverTime.m` | `Q` (modelled discharge) |
 | 6. Score | `src/analysis/dischargeoverTimePArt2.m` | RMSE, Willmott skill, residuals |
 
-Step 2 converts NOAA feet to millimetres (×304.8), smooths both series, and
-interpolates them onto a shared 5-minute grid via `dateMInterp1`, which is what
-makes the two records comparable at all.
-
-## Layout
-
-```
-MAINDRIVER.m       entry point; sets up the path
-src/
-  fishpondRoot.m   resolves the project root so data paths survive relocation
-  import/          readtable wrappers for each raw source
-  preprocess/      smoothing, interpolation, inflow/outflow splitting
-  model/           Manning discharge, Helmholtz ODE and resonator algebra
-  analysis/        the comparison and curve-fitting scripts
-  metrics/         RMSE, Willmott skill, HH, mean-centring
-  legacy/          superseded drivers, kept for reference (see Known issues)
-data/raw/          untouched sensor and tide-gauge exports
-data/derived/      cleaned, matched and interpolated intermediates
-results/figures/   exported plots (.png) and MATLAB figures (.fig)
-results/sessions/  saved .mat workspace snapshots
-docs/              project write-ups
-```
+Other known issues in the legacy code: `metrics/normalize.m` shadows the
+MATLAB built-in (it mean-centres; the built-in computes a z-score);
+`sontekcleaning.m` overwrites four index ranges with constants to patch bad
+sensor stretches; `src/superseded/driver.m` no longer runs because it calls
+`openChannel` with two arguments where the current version takes three.
 
 ## Data
 
@@ -96,40 +213,32 @@ frequency estimation.
 
 ## Physical constants
 
-Scattered through the scripts; collected here because they are easy to miss:
-
 | Quantity | Value | Where |
 |---|---|---|
-| Channel length | 37.5 m | `ModelComparison1.m`, `myode.m` |
+| Channel length $l$ | 37.5 m | `ModelComparison1.m`, `myode.m` |
 | Channel width | 1.65 m | `ModelComparison1.m`, `sontekcleaning.m` |
-| Basin area `Ab` | 50 × 112.471 m² | `ModelComparison1.m` (from CFD presentation) |
+| Basin area $A_b$ | 50 × 112.471 m² | `ModelComparison1.m` (from CFD presentation) |
 | Basin area (discharge) | 5.6236e+03 | `dischargeoverTime.m` |
-| Manning's n | 0.012 | `openChannel.m`, `outflow.m` |
+| Manning's $n$ | 0.012 | `openChannel.m`, `outflow.m` |
 | Sensor height | 700 mm | `ModelComparison1.m` |
-| Ocean amplitude | 166 mm | `ModelComparison1.m` (curve fit) |
+| Ocean amplitude $\hat{\zeta_s}$ | 166 mm | `ModelComparison1.m` (curve fit) |
+| Discharge amplitude $\hat{Q}$ | 0.073 m³/s | `myode.m` |
 | Grid resolution | 5 min | `DataCleaning_Extraction.m` |
 
-## Known issues
+## Use of AI assistance
 
-Carried over from the original archive, left as-is to preserve behaviour:
+Claude (Anthropic) was used for two things on this repository:
 
-- **`metrics/normalize.m` shadows the MATLAB built-in.** It subtracts the mean;
-  the built-in `normalize` computes a z-score. Because local functions win on
-  the path the scripts get the intended mean-centring, but the name is a trap —
-  the results silently change if this file ever leaves the path. Rename it
-  (and its call sites in `ModelComparison1.m` and `dischargeoverTime.m`) before
-  trusting it in new code.
-- **Hand-patched segments.** `sontekcleaning.m` overwrites four index ranges of
-  `SontekNew` with constants to paper over bad sensor stretches. These are
-  magic numbers tied to this exact dataset.
-- **Hard-coded alignment offsets.** `dischargeoverTime.m` uses `shift = 99` and
-  `dischargeoverTimePArt2.m` uses `shft = 111` to line the two series up. The
-  scores depend on these, and they were tuned by hand.
-- **`legacy/driver.m` no longer runs.** It calls `openChannel(level, 2)` with
-  two arguments, but `openChannel.m` now takes three (slope added). Use
-  `outflow.m` for the two-argument form.
-- **`model/oceanfunction.m` is incomplete** — references an undefined `TAU`.
-  `myode.m` is the working ODE.
+- **Organizing the original files.** The 2020–2021 MATLAB archive was a single
+  flat directory. Claude sorted it into the structure now under `legacy/`,
+  removed duplicated and dead files, and fixed hard-coded absolute paths that
+  prevented the code from running. The numerical content of the MATLAB was not
+  altered.
+- **Porting functionality to Python.** The `lokoia/` package and its tests were
+  written with Claude's assistance, working from the equations in `docs/`.
+
+The research, the derivations in `docs/`, and the written papers are the
+author's own work.
 
 ## References
 
@@ -138,9 +247,8 @@ repository for copyright reasons.
 
 ## License and data use
 
-The **code** in this repository is licensed under the
-[GNU General Public License v3.0](LICENSE). Copyright © 2026 Xavier Garrido.
-Derivative works must remain under the GPL.
+The **code** is licensed under the [GNU General Public License v3.0](LICENSE).
+Copyright © 2026 Xavier Garrido. Derivative works must remain under the GPL.
 
 The **data is a separate matter** — the GPL is a software license and does not
 govern the datasets in `data/`:
