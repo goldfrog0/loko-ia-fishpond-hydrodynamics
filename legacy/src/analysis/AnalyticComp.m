@@ -57,7 +57,7 @@ ALPHA = (channel_len/g)*(Ab/Ac)
 
 chi = 0.5 + 0.75* (channel_len/1);
 Qh = 1;
-TAU = (8/3*pi)*(chi)*(Ab/(g*Ac^2)*Qh)
+TAU = (8/(3*pi))*(chi)*(Ab/(g*Ac^2)*Qh)
 
 
 base = [Ab, Ac, channel_len, 1];

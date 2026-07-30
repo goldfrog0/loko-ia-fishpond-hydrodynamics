@@ -28,9 +28,10 @@ class TestTau:
     def test_is_not_the_legacy_matlab_value(self):
         """Guards against reintroducing the operator-precedence bug.
 
-        legacy/src/model/myode.m writes ``(8/3*pi)*(1/2)*((Ab/g*(Ac^2)))*Qhat``,
-        which MATLAB parses as (8/3)*pi and (Ab/g)*Ac^2. If someone
-        transliterates that instead of the thesis formula, this catches it.
+        myode.m used to write ``(8/3*pi)*(1/2)*((Ab/g*(Ac^2)))*Qhat``, which
+        MATLAB parses as (8/3)*pi and (Ab/g)*Ac^2. That has been corrected, but
+        the shape of the mistake is easy to repeat when transliterating MATLAB,
+        so this pins the difference.
         """
         chi, ab, ac, qhat, g = 0.5, 5623.55, 61.875, 0.073, 9.81
         correct = model.tau(

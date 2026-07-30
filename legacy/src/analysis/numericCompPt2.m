@@ -18,7 +18,7 @@ oceanF = @(x) a1*sin(b1*x+c1) + a2*sin(b2*x+c2) + a3*sin(b3*x+c3) +  a4*sin(b4*x
 
 Qhat = 0.073;
 
-TAU = (8/3*pi)*(1/2)*((Ab/g*(Ac^2)))*Qhat;
+TAU = (8/(3*pi))*(1/2)*(Ab/(g*Ac^2))*Qhat;
 %Solve for ZetaB
 
 rateZetaB = @(t,y) (1/TAU)*(oceanF(t) - y);

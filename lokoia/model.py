@@ -60,13 +60,12 @@ def tau(
         g: Gravitational acceleration, m/s^2.
 
     Note:
-        The legacy MATLAB writes this coefficient as ``8/3*pi``, which MATLAB
+        The legacy MATLAB used to write this coefficient as ``8/3*pi``, which
         evaluates left-to-right as :math:`(8/3)\\pi \\approx 8.378` rather than
         the :math:`8/(3\\pi) \\approx 0.849` the thesis defines -- a factor of
-        :math:`\\pi^2`. ``legacy/src/model/myode.m`` compounds it by writing
-        ``Ab/g*(Ac^2)``, which is :math:`(A_b/g)A_c^2` instead of
-        :math:`A_b/(gA_c^2)`. This function follows the thesis. See the
-        "Porting notes" section of the README.
+        :math:`\\pi^2` -- and ``myode.m`` compounded it with ``Ab/g*(Ac^2)``
+        instead of ``Ab/(g*Ac^2)``. Both were corrected in the MATLAB so it now
+        agrees with this function. See the README's "Porting notes".
     """
     if channel_area <= 0:
         raise ValueError(f"channel_area must be positive, got {channel_area}")

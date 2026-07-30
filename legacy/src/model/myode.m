@@ -8,7 +8,7 @@ Qhat = 0.073;
 Ab = 50*112.471; %from kumu Lelemia cfd presentation
 Ac = channel_width*channel_len;
 g = 9.81;
-TAU = (8/3*pi)*(1/2)*((Ab/g*(Ac^2)))*Qhat;
+TAU = (8/(3*pi))*(1/2)*(Ab/(g*Ac^2))*Qhat;
 
 
 a1 =       166.9; 

@@ -59,9 +59,10 @@ def gamma(
         \\frac{\\omega^2\\hat{\\zeta_s}}{g}
 
     Note:
-        As with :func:`lokoia.model.tau`, the legacy MATLAB writes the leading
-        coefficient as ``8/3*pi``, which evaluates to :math:`(8/3)\\pi`, not
-        :math:`8/(3\\pi)`. This function follows the thesis.
+        As with :func:`lokoia.model.tau`, the legacy MATLAB used to write the
+        leading coefficient as ``8/3*pi``, which evaluates to :math:`(8/3)\\pi`
+        rather than :math:`8/(3\\pi)`. That has been corrected in the MATLAB;
+        both now follow the thesis.
     """
     return (
         (8.0 / (3.0 * np.pi))

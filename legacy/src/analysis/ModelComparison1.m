@@ -34,7 +34,7 @@ g = 9.81;
 
 
 
-Gamma = vpa((8/3*pi)*(1/2)*((Ab/Ac)^2)*(((omega_freq^2)*oceanAmp)/g));
+Gamma = vpa((8/(3*pi))*(1/2)*((Ab/Ac)^2)*(((omega_freq^2)*oceanAmp)/g));
 
 r = vpa((1/(sqrt(2)*Gamma))*sqrt(-1 + sqrt(1 + 4*(Gamma^2))));
 theta = acosd(vpa(r));

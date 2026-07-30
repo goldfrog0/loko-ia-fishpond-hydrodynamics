@@ -96,24 +96,28 @@ relative to $\tau$, and a naive explicit step visibly damps the result.
 
 ## Porting notes
 
-Three things found while porting that affect how results should be read. **The
-legacy MATLAB was left unmodified** — it is an archive, and silently changing
-research numbers is not a porting decision to make quietly.
+Three things found while porting that affect how results should be read.
 
-**1. Operator precedence in $\tau$ and $\Gamma$.** The thesis defines the
-coefficient as $8/(3\pi) \approx 0.849$. The MATLAB writes `8/3*pi`, which
+**1. Operator precedence in $\tau$ and $\Gamma$ — FIXED.** The thesis defines
+the coefficient as $8/(3\pi) \approx 0.849$. The MATLAB wrote `8/3*pi`, which
 evaluates left-to-right as $(8/3)\pi \approx 8.378$ — too large by $\pi^2$.
-Present in `rcalc.m`, `phasecalc.m`, `myode.m`, `ModelComparison1.m`,
+It appeared in `rcalc.m`, `phasecalc.m`, `myode.m`, `ModelComparison1.m`,
 `numericCompPt2.m` and `AnalyticComp.m`.
 
-`myode.m` and `numericCompPt2.m` compound it with `Ab/g*(Ac^2)`, which is
+`myode.m` and `numericCompPt2.m` compounded it with `Ab/g*(Ac^2)`, which is
 $(A_b/g)A_c^2$ rather than $A_b/(gA_c^2)$ — a further factor of $A_c^4$. The
-combined error in $\tau$ is about $1.4\times10^8$.
+combined error in $\tau$ was about $1.4\times10^8$.
 
-That these are typos and not intent is settled by `AnalyticComp.m:60`, which
-writes the same quantity **correctly** as `(Ab/(g*Ac^2)*Qh)`. The Python
-follows the thesis, and `tests/test_model.py` has a regression test that fails
-if the MATLAB form is ever transliterated back in.
+That these were typos and not intent is settled by `AnalyticComp.m:60`, which
+already wrote the same quantity **correctly** as `(Ab/(g*Ac^2)*Qh)`.
+
+All six sites now read `8/(3*pi)`, and the two compounded ones read
+`Ab/(g*Ac^2)`, matching the thesis and the Python. `tests/test_model.py`
+keeps a regression test that fails if the old form is ever reintroduced.
+
+> This changes the numbers the legacy MATLAB produces. Any figure in
+> `results/` predating commit `1f9d0ff` was generated with the uncorrected
+> constants.
 
 **2. The hand-tuned offsets are not phase lag.** `dischargeoverTime.m` uses
 `shift = 99` and `dischargeoverTimePArt2.m` uses `shft = 111` samples on the
