@@ -122,15 +122,29 @@ def simulate(
     channel_length: float,
     g: float = G,
     initial: tuple[float, float] | None = None,
+    max_step: float | None = None,
 ) -> NDArray[np.float64]:
     """Integrate the second-order equation against a measured tide.
 
-    Reduces the ODE to a first-order system and steps it with RK4 using the
-    sample times in ``t``. Returns basin elevation only.
+    Reduces the ODE to a first-order system and steps it with RK4, subdividing
+    each sample interval as needed for stability. Returns basin elevation only.
+
+    Sub-stepping is not optional here. With realistic Mokauea parameters the
+    system is stiff: the damping eigenvalue is :math:`\\tau/m` where
+    :math:`m = (l/g)(A_b/A_c)`, giving :math:`h\\lambda \\approx 38` on the
+    5-minute sampling of the tide records -- far outside RK4's stability
+    region of roughly 2.8, so a single step per sample diverges to NaN. The
+    natural period (~0.5 h) is also short relative to the sampling.
 
     Args:
         initial: ``(elevation, velocity)`` at ``t[0]``. Defaults to
             ``(ocean[0], 0.0)``.
+        max_step: Longest internal step to take, in seconds. Defaults to
+            whatever keeps both the damping and the natural oscillation
+            resolved.
+
+    Returns:
+        Basin elevation at each time in ``t``.
     """
     t_arr = np.asarray(t, dtype=float)
     ocean_arr = np.asarray(ocean, dtype=float)
@@ -147,22 +161,48 @@ def simulate(
     def accel(eta: float, deta: float, forcing: float) -> float:
         return (forcing - eta - tau_ * deta) / m
 
+    if max_step is None:
+        # Keep well inside RK4's stability region for the damping eigenvalue
+        # (tau/m) and resolve the natural period.
+        limits = [np.min(np.diff(t_arr))]
+        if tau_ > 0:
+            limits.append(0.5 * m / tau_)
+        omega_0 = np.sqrt(1.0 / m)
+        limits.append(0.1 * 2 * np.pi / omega_0)
+        max_step = float(min(limits))
+    if max_step <= 0:
+        raise ValueError(f"max_step must be positive, got {max_step}")
+
     eta, deta = (ocean_arr[0], 0.0) if initial is None else initial
     out = np.empty_like(ocean_arr)
     out[0] = eta
 
     for i in range(t_arr.size - 1):
-        h = t_arr[i + 1] - t_arr[i]
+        span = t_arr[i + 1] - t_arr[i]
+        n_sub = max(1, int(np.ceil(span / max_step)))
+        h = span / n_sub
         s0, s1 = ocean_arr[i], ocean_arr[i + 1]
-        smid = 0.5 * (s0 + s1)
 
-        k1v = accel(eta, deta, s0)
-        k2v = accel(eta + 0.5 * h * deta, deta + 0.5 * h * k1v, smid)
-        k3v = accel(eta + 0.5 * h * (deta + 0.5 * h * k1v), deta + 0.5 * h * k2v, smid)
-        k4v = accel(eta + h * (deta + 0.5 * h * k2v), deta + h * k3v, s1)
+        for k in range(n_sub):
+            # Linear interpolation of the forcing across this sub-step.
+            f0 = s0 + (s1 - s0) * (k / n_sub)
+            f1 = s0 + (s1 - s0) * ((k + 1) / n_sub)
+            fmid = 0.5 * (f0 + f1)
 
-        eta = eta + h * (deta + (h / 6.0) * (k1v + k2v + k3v))
-        deta = deta + (h / 6.0) * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
+            k1e, k1v = deta, accel(eta, deta, f0)
+            k2e, k2v = (
+                deta + 0.5 * h * k1v,
+                accel(eta + 0.5 * h * k1e, deta + 0.5 * h * k1v, fmid),
+            )
+            k3e, k3v = (
+                deta + 0.5 * h * k2v,
+                accel(eta + 0.5 * h * k2e, deta + 0.5 * h * k2v, fmid),
+            )
+            k4e, k4v = deta + h * k3v, accel(eta + h * k3e, deta + h * k3v, f1)
+
+            eta = eta + (h / 6.0) * (k1e + 2.0 * k2e + 2.0 * k3e + k4e)
+            deta = deta + (h / 6.0) * (k1v + 2.0 * k2v + 2.0 * k3v + k4v)
+
         out[i + 1] = eta
 
     return out
