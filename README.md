@@ -115,9 +115,9 @@ All six sites now read `8/(3*pi)`, and the two compounded ones read
 `Ab/(g*Ac^2)`, matching the thesis and the Python. `tests/test_model.py`
 keeps a regression test that fails if the old form is ever reintroduced.
 
-> This changes the numbers the legacy MATLAB produces. Any figure in
-> `results/` predating commit `1f9d0ff` was generated with the uncorrected
-> constants.
+> This changes the numbers the legacy MATLAB produces. Every figure currently
+> in `results/` predates commit `6bb5209` and was generated with the
+> uncorrected constants.
 
 **2. The hand-tuned offsets are not phase lag.** `dischargeoverTime.m` uses
 `shift = 99` and `dischargeoverTimePArt2.m` uses `shft = 111` samples on the
