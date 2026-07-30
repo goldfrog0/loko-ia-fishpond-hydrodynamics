@@ -135,3 +135,24 @@ Carried over from the original archive, left as-is to preserve behaviour:
 
 See [REFERENCES.md](REFERENCES.md). The source PDFs are kept outside this
 repository for copyright reasons.
+
+## License and data use
+
+The **code** in this repository is licensed under the
+[GNU General Public License v3.0](LICENSE). Copyright © 2026 Xavier Garrido.
+Derivative works must remain under the GPL.
+
+The **data is a separate matter** — the GPL is a software license and does not
+govern the datasets in `data/`:
+
+- `data/raw/noaadata.csv` and `data/raw/CO-OPS_1612340_wl.csv` come from the
+  **NOAA CO-OPS** tide gauge at station 1612340 (Honolulu) and are US
+  Government works in the public domain.
+- The **Mokauea fishpond measurements** — the Sontek Argonaut record, the
+  distance-to-water sensor feed, and everything derived from them — were
+  collected at a working loko iʻa that is cared for by its community. They are
+  published here to support the research, not as an open dataset. If you want
+  to reuse them, please get in touch first so the appropriate stewards can be
+  credited and consulted.
+
+Please cite the write-ups in `docs/` if this work informs your own.
